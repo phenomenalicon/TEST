@@ -915,7 +915,8 @@
     const feedbackResponseFrame = document.createElement("iframe");
     feedbackResponseFrame.name = "eksumsaFeedbackResponse";
     feedbackResponseFrame.title = "Feedback submission response";
-    feedbackResponseFrame.hidden = true;
+    feedbackResponseFrame.setAttribute("aria-hidden", "true");
+    feedbackResponseFrame.style.cssText = "position:absolute;width:1px;height:1px;left:-10000px;top:-10000px;border:0;";
     document.body.appendChild(feedbackResponseFrame);
     const pendingFeedback = new Map();
 
@@ -945,7 +946,9 @@
     });
 
     window.addEventListener("message", event => {
-      if (!["https://script.google.com", "https://script.googleusercontent.com"].includes(event.origin)) return;
+      const trustedGoogleOrigin = event.origin === "https://script.google.com" ||
+        event.origin === "https://script.googleusercontent.com";
+      if (!trustedGoogleOrigin) return;
       const result = event.data;
       if (!result || result.type !== "EKSUMSA_FEEDBACK_RESULT" || !result.token) return;
       const pending = pendingFeedback.get(result.token);
@@ -998,8 +1001,13 @@
           postForm.appendChild(input);
         });
         document.body.appendChild(postForm);
+        // Keep the temporary form in the document while the browser starts the
+        // cross-origin POST. Removing it immediately can cancel the navigation
+        // in some mobile browsers and embedded previews.
         postForm.submit();
-        postForm.remove();
+        window.setTimeout(() => {
+          postForm.remove();
+        }, 3000);
         window.setTimeout(() => {
           if (pendingFeedback.has(token)) {
             pendingFeedback.delete(token);
